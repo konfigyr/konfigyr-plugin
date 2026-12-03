@@ -116,6 +116,42 @@ class TypeNameResolverTest {
         );
     }
 
+    @MethodSource("annotated")
+    @DisplayName("should resolve types with type-use annotations")
+    @ParameterizedTest(name = "should resolve {1} with type parameters {2} for name: {0}")
+    void resolveAnnotatedTypes(String name, Class<?> type, Class<?>[] parameters) {
+        assertThatResolvedType(name)
+                .satisfies(isTypeOf(type))
+                .satisfies(hasTypeParameters(parameters));
+    }
+
+    static Stream<Arguments> annotated() {
+        return Stream.of(
+                Arguments.of("java.util.List<@jakarta.validation.constraints.NotBlank java.lang.String>",
+                        List.class, new Class<?>[] { String.class }),
+                Arguments.of("java.util.List<java.lang.@jakarta.validation.constraints.NotBlank String>",
+                        List.class, new Class<?>[] { String.class }),
+                Arguments.of("java.util.List<@jakarta.validation.constraints.Size(max = 5) java.lang.String>",
+                        List.class, new Class<?>[] { String.class }),
+                Arguments.of("java.util.Set<@Valid com.konfigyr.artifactory.Artifact>",
+                        Set.class, new Class<?>[] { Artifact.class }),
+                Arguments.of("java.util.Map<@NotBlank java.lang.String, @Size(min = 1, max = 5) java.lang.Integer>",
+                        Map.class, new Class<?>[] { String.class, Integer.class }),
+                Arguments.of("java.util.Map<java.lang.String, java.util.List<@NotBlank java.lang.String>>",
+                        Map.class, new Class<?>[] { String.class, List.class })
+        );
+    }
+
+    @Test
+    @DisplayName("should resolve annotated array element types")
+    void resolveAnnotatedArrayTypes() {
+        assertThatResolvedType("@jakarta.validation.constraints.NotBlank java.lang.String[]")
+                .satisfies(isTypeOf(String[].class));
+
+        assertThatResolvedType("java.lang.@NotBlank String @Size(max = 2) []")
+                .satisfies(isTypeOf(String[].class));
+    }
+
     @Test
     @DisplayName("should resolve inner types by dot")
     void resolveInnerTypes() {

@@ -9,6 +9,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Type;
 import java.util.Iterator;
 import java.util.stream.Stream;
 
@@ -61,6 +62,17 @@ final class PropertyCandidate implements Comparable<PropertyCandidate> {
     @NonNull
     Class<?> getType() {
         return field.getType();
+    }
+
+    /**
+     * The field's declared generic type, used to retain type arguments such as the element type of a
+     * {@code List<String>}, which are lost in {@link #getType()}.
+     *
+     * @return the generic field type, never {@literal null}.
+     */
+    @NonNull
+    Type getGenericType() {
+        return field.getGenericType();
     }
 
     /**

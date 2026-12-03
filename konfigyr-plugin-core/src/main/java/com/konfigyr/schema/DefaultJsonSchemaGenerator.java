@@ -8,10 +8,9 @@ import com.konfigyr.artifactory.ArraySchema;
 import com.konfigyr.artifactory.JsonSchema;
 import com.konfigyr.artifactory.JsonSchemaType;
 import com.konfigyr.artifactory.ObjectSchema;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.configurationmetadata.ConfigurationMetadataProperty;
 
 import java.lang.reflect.Field;
@@ -27,9 +26,8 @@ import java.util.*;
  * @author Vladimir Spasic
  * @since 1.0.0
  */
+@Slf4j
 final class DefaultJsonSchemaGenerator implements JsonSchemaGenerator {
-
-    private static final Logger logger = LoggerFactory.getLogger(DefaultJsonSchemaGenerator.class);
 
     private final TypeLoader typeLoader;
     private final TypeResolver typeResolver;
@@ -66,7 +64,7 @@ final class DefaultJsonSchemaGenerator implements JsonSchemaGenerator {
         JsonSchema.Builder<?, ?> builder = generateSchemaBuilder(type, context, visiting);
 
         if (builder == null) {
-            logger.warn("Could not generate schema for type '{}', using the default 'string' JSON Schema", type);
+            log.warn("Could not generate schema for type '{}', using the default 'string' JSON Schema", type);
             builder = context.createSchema(JsonSchemaType.STRING);
         }
 
@@ -107,15 +105,13 @@ final class DefaultJsonSchemaGenerator implements JsonSchemaGenerator {
             }
 
             if (type.isInstanceOf(Optional.class)) {
-                final ResolvedType itemType = type.getTypeParameters().isEmpty() ?
-                        context.resolveType(String.class) : type.getTypeParameters().getFirst();
+                final ResolvedType itemType = resolveItemType(type, context);
 
                 return generateSchemaBuilder(itemType, context, visiting);
             }
 
             if (type.isInstanceOf(Collection.class)) {
-                final ResolvedType itemType = type.getTypeParameters().isEmpty() ?
-                        context.resolveType(String.class) : type.getTypeParameters().getFirst();
+                final ResolvedType itemType = resolveItemType(type, context);
 
                 final ArraySchema.Builder builder = context.createSchema(JsonSchemaType.ARRAY);
                 return (B) builder.items(generateSchema(itemType, context, visiting));
@@ -151,6 +147,20 @@ final class DefaultJsonSchemaGenerator implements JsonSchemaGenerator {
         }
     }
 
+    private ResolvedType resolveItemType(ResolvedType type, SchemaGenerationContext context) {
+        if (!type.getTypeParameters().isEmpty()) {
+            final ResolvedType itemType = type.getTypeParameters().getFirst();
+
+            if (itemType.getErasedType() != Object.class) {
+                return itemType;
+            }
+
+            log.warn("Could not resolve the element type of '{}', using the default 'string' JSON Schema", type);
+        }
+
+        return context.resolveType(String.class);
+    }
+
     private ObjectSchema.Builder objectFromPojo(
             ResolvedType type,
             SchemaGenerationContext context,
@@ -164,7 +174,7 @@ final class DefaultJsonSchemaGenerator implements JsonSchemaGenerator {
             }
 
             final JsonSchema.Builder<?, ?> schema = generateSchemaBuilder(
-                    context.resolveType(candidate.getType()),
+                    context.resolveType(candidate.getGenericType(), type),
                     context,
                     visiting
             );
@@ -207,7 +217,7 @@ final class DefaultJsonSchemaGenerator implements JsonSchemaGenerator {
                     candidates.add(new PropertyCandidate(type, f));
                 }
             } catch (ReflectiveOperationException | NoClassDefFoundError e) {
-                logger.debug("Failed to collect property candidates for type '{}': {}", resolved, e.getMessage(), e);
+                log.debug("Failed to collect property candidates for type '{}': {}", resolved, e.getMessage(), e);
             }
         }
 

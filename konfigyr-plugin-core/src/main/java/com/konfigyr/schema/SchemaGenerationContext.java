@@ -12,6 +12,7 @@ import org.springframework.boot.configurationmetadata.ConfigurationMetadataPrope
 import org.springframework.boot.configurationmetadata.Hints;
 import org.springframework.boot.configurationmetadata.ValueHint;
 
+import java.lang.reflect.Type;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -57,6 +58,21 @@ public final class SchemaGenerationContext {
         }
 
         return typeResolver.resolve(loadedType);
+    }
+
+    /**
+     * Resolves the given generic type, such as the type of a field, to a {@link ResolvedType} while
+     * retaining its type arguments.
+     *
+     * @param type the type to be resolved, never {@literal null}.
+     * @param declaring the resolved type that declares the given type, never {@literal null}.
+     * @return the resolved type, never {@literal null}.
+     */
+    public ResolvedType resolveType(Type type, ResolvedType declaring) {
+        if (type instanceof Class<?> cls) {
+            return resolveType(cls);
+        }
+        return typeResolver.resolve(declaring.getTypeBindings(), type);
     }
 
     /**

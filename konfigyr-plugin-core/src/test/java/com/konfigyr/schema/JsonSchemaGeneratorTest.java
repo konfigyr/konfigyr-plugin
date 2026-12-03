@@ -9,6 +9,7 @@ import lombok.Value;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.assertj.core.api.ObjectAssert;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +24,10 @@ import org.springframework.core.io.Resource;
 import org.springframework.util.MimeType;
 import org.springframework.util.unit.DataSize;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.Inet4Address;
@@ -265,6 +270,42 @@ class JsonSchemaGeneratorTest {
                 .containsEntry("name", StringSchema.instance());
     }
 
+    @Test
+    @DisplayName("should generate schema for collection, map and array properties with annotated elements")
+    void generatesForGenericProperties() {
+        final var strings = ArraySchema.builder().items(StringSchema.instance()).build();
+
+        assertThatSchema(TestGenericRecord.class)
+                .asInstanceOf(InstanceOfAssertFactories.type(ObjectSchema.class))
+                .extracting(ObjectSchema::properties, InstanceOfAssertFactories.map(String.class, JsonSchema.class))
+                .containsEntry("annotated", strings)
+                .containsEntry("plain", strings)
+                .containsEntry("sized", strings)
+                .containsEntry("set", strings)
+                .containsEntry("array", strings)
+                .containsEntry("map", ObjectSchema.builder()
+                        .propertyNames(StringSchema.instance())
+                        .additionalProperties(strings)
+                        .build()
+                )
+                .containsEntry("nested", ArraySchema.builder().items(ObjectSchema.builder()
+                        .property("name", StringSchema.instance())
+                        .build()
+                ).build());
+    }
+
+    @Test
+    @DisplayName("should fall back to string items for collections with unresolved element types")
+    void generatesStringItemsForUnresolvedElementType() {
+        assertThatSchema(typeResolver.resolve(List.class, Object.class))
+                .asInstanceOf(InstanceOfAssertFactories.type(ArraySchema.class))
+                .returns(StringSchema.instance(), ArraySchema::items);
+
+        assertThatSchema(typeResolver.resolve(Set.class))
+                .asInstanceOf(InstanceOfAssertFactories.type(ArraySchema.class))
+                .returns(StringSchema.instance(), ArraySchema::items);
+    }
+
     ObjectAssert<JsonSchema> assertThatSchema(Class<?> type) {
         return assertThatSchema(typeResolver.resolve(type));
     }
@@ -312,6 +353,28 @@ class JsonSchemaGeneratorTest {
 
     record TestRecord(String name, int age, @Deprecated boolean active) {
 
+    }
+
+    record TestGenericRecord(
+            List<@Marker String> annotated,
+            List<String> plain,
+            List<@Marker(max = 5) String> sized,
+            Set<@Marker String> set,
+            @Marker String @Nullable [] array,
+            Map<String, List<@Marker String>> map,
+            Set<@Marker TestNested> nested
+    ) {
+
+    }
+
+    record TestNested(String name) {
+
+    }
+
+    @Target(ElementType.TYPE_USE)
+    @Retention(RetentionPolicy.RUNTIME)
+    @interface Marker {
+        int max() default 0;
     }
 
 }
