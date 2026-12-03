@@ -228,7 +228,7 @@ class JsonSchemaGeneratorTest {
     @Test
     @DisplayName("should generate schema for a map of strings to integers")
     void generatesObjectForMapOfStringToInt() {
-        assertThatSchema(typeResolver.resolve(Map.class, String.class, int.class))
+        assertThatSchema(typeResolver.resolve(Map.class, String.class, Integer.class))
                 .returns(JsonSchemaType.OBJECT, JsonSchema::type)
                 .isInstanceOf(ObjectSchema.class)
                 .asInstanceOf(InstanceOfAssertFactories.type(ObjectSchema.class))
